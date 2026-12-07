@@ -118,6 +118,8 @@ es:
       cost_warning: Puedes incurrir en costes; consulta con el proveedor del modelo los precios más actualizados.
       view_usage_history: Ver historial de uso
       confirm_changes: Confirmar cambios
+    action_executors:
+      clear_transaction_category: Quitar categoría
     actions:
       to_label: a
       value_placeholder: Introduce un valor

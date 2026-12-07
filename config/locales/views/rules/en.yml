@@ -126,6 +126,7 @@ en:
       title: AI actions will not run
     action_executors:
       append_transaction_notes: Add line to transaction notes
+      clear_transaction_category: Clear transaction category
       set_transaction_notes: Set transaction notes
     actions:
       to_label: to
