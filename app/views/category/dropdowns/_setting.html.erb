@@ -1,0 +1,18 @@
+<%# locals: (entry:, id:, name:, checked:, label:, checked_value: "1", unchecked_value: "0", fields: {}) %>
+
+<%# A checkbox that saves one of the transaction's settings as soon as it changes. %>
+<%= form_with url: transaction_path(entry),
+              method: :patch,
+              class: "flex items-center gap-2",
+              data: { controller: "auto-submit-form" } do %>
+  <% fields.each do |field_name, value| %>
+    <%= hidden_field_tag field_name, value, id: nil %>
+  <% end %>
+  <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
+  <%= hidden_field_tag name, unchecked_value, id: nil %>
+  <%= check_box_tag name, checked_value, checked,
+                    id: id,
+                    class: "checkbox checkbox--light",
+                    data: { auto_submit_form_target: "auto", autosubmit_trigger_event: "change" } %>
+  <%= label_tag id, label, class: "cursor-pointer" %>
+<% end %>

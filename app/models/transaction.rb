@@ -510,6 +510,13 @@ class Transaction < ApplicationRecord
     transfer.categorizable? && transfer.outflow_transaction_id == id
   end
 
+  # Whether the user can switch this transaction between standard and
+  # one-time. Transfer kinds belong to their Transfer, a split part takes the
+  # kind of its split, and a split parent's kind no longer reaches any total.
+  def one_time_editable?
+    (standard? || one_time?) && !entry.split_child? && !entry.split_parent?
+  end
+
   # The inflow leg of a categorizable transfer: its category is the
   # outflow's, shown read-only. Decided by the Transfer record rather than
   # this leg's kind, so editing the kind (e.g. to standard) cannot bypass

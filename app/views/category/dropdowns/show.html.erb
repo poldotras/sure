@@ -152,26 +152,37 @@
           <% end %>
         <% end %>
 
-        <div class="flex text-sm font-medium items-center gap-2 text-secondary w-full rounded-lg p-2">
-          <div class="flex items-center gap-2">
-            <%= form_with url: transaction_path(@transaction.entry),
-                        method: :patch,
-                        data: { controller: "auto-submit-form" } do |f| %>
-              <%= f.hidden_field "entry[excluded]", value: !@transaction.entry.excluded %>
-              <%= hidden_field_tag :grouped, "true" if params[:grouped] == "true" %>
-              <%= f.check_box "entry[excluded]",
-                          checked: @transaction.entry.excluded,
-                          class: "checkbox checkbox--light",
-                          data: { auto_submit_form_target: "auto", autosubmit_trigger_event: "change" } %>
-            <% end %>
-          </div>
+        <%# Exclude and one-time are separate settings, as on the transaction page. %>
+        <% if can_edit_entry? %>
+          <% unless @transaction.entry.split_parent? %>
+            <div class="flex text-sm font-medium items-center gap-2 text-secondary w-full rounded-lg p-2">
+              <%= render "category/dropdowns/setting",
+                    entry: @transaction.entry,
+                    id: dom_id(@transaction, :category_menu_excluded),
+                    name: "entry[excluded]",
+                    checked: @transaction.entry.excluded?,
+                    label: t("transactions.show.exclude") %>
+            </div>
+          <% end %>
 
-          <p><%= t(".one_time", type: @transaction.entry.amount.negative? ? t(".income") : t(".expense")) %></p>
+          <% if @transaction.one_time_editable? %>
+            <div class="flex text-sm font-medium items-center gap-2 text-secondary w-full rounded-lg p-2">
+              <%= render "category/dropdowns/setting",
+                    entry: @transaction.entry,
+                    id: dom_id(@transaction, :category_menu_one_time),
+                    name: "entry[entryable_attributes][kind]",
+                    checked: @transaction.one_time?,
+                    checked_value: "one_time",
+                    unchecked_value: "standard",
+                    fields: { "entry[entryable_type]" => "Transaction", "entry[entryable_attributes][id]" => @transaction.id },
+                    label: t(".one_time", type: @transaction.entry.amount.negative? ? t(".income") : t(".expense")) %>
 
-          <span class="text-orange-500 ml-auto">
-            <%= icon("asterisk", color: "current") %>
-          </span>
-        </div>
+              <span class="text-orange-500 ml-auto">
+                <%= icon("asterisk", color: "current") %>
+              </span>
+            </div>
+          <% end %>
+        <% end %>
       </div>
     </div>
   <% end %>

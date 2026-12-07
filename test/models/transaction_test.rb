@@ -194,6 +194,25 @@ class TransactionTest < ActiveSupport::TestCase
     end
   end
 
+  test "one_time_editable? lets a regular or one-time transaction switch between the two" do
+    assert create_transaction(kind: "standard").transaction.one_time_editable?
+    assert create_transaction(kind: "one_time").transaction.one_time_editable?
+  end
+
+  test "one_time_editable? leaves transfer kinds to their transfer" do
+    Transaction::TRANSFER_KINDS.each do |kind|
+      assert_not create_transaction(kind: kind).transaction.one_time_editable?, "#{kind} should not be switchable to one-time"
+    end
+  end
+
+  test "one_time_editable? is false on both sides of a split" do
+    parent = create_transaction(amount: 100)
+    child = parent.split!([ { name: "Part 1", amount: 60 }, { name: "Part 2", amount: 40 } ]).first
+
+    assert_not parent.reload.transaction.one_time_editable?
+    assert_not child.transaction.one_time_editable?
+  end
+
   test "category_editable? is true for non-transfer kinds" do
     assert Transaction.new(kind: "standard").category_editable?
     assert Transaction.new(kind: "one_time").category_editable?
