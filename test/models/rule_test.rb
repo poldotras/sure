@@ -350,6 +350,31 @@ class RuleTest < ActiveSupport::TestCase
     assert_not transaction_entry.excluded, "Transaction should not be excluded when attribute is locked"
   end
 
+  test "rule matching on the excluded and one-time flags" do
+    excluded_entry = create_transaction(date: Date.current, account: @account, name: "Refund", excluded: true)
+    one_time_entry = create_transaction(date: Date.current, account: @account, name: "New laptop", kind: "one_time")
+    standard_entry = create_transaction(date: Date.current, account: @account, name: "Coffee")
+
+    rule = Rule.create!(
+      family: @family,
+      resource_type: "transaction",
+      effective_date: 1.day.ago.to_date,
+      conditions: [
+        Rule::Condition.new(condition_type: "compound", operator: "or", sub_conditions: [
+          Rule::Condition.new(condition_type: "transaction_excluded", operator: "=", value: "true"),
+          Rule::Condition.new(condition_type: "transaction_one_time", operator: "=", value: "true")
+        ])
+      ],
+      actions: [ Rule::Action.new(action_type: "set_transaction_category", value: @groceries_category.id) ]
+    )
+
+    rule.apply
+
+    assert_equal @groceries_category, excluded_entry.reload.transaction.category
+    assert_equal @groceries_category, one_time_entry.reload.transaction.category
+    assert_nil standard_entry.reload.transaction.category
+  end
+
   test "transaction name rules normalize whitespace in comparisons" do
     transaction_entry = create_transaction(
       date: Date.current,

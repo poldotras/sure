@@ -201,6 +201,13 @@ en:
         expense: Expense
         transfer: Transfer
         equal_to: Equal to
+      transaction_flag:
+        "yes": "Yes"
+        "no": "No"
+      transaction_excluded:
+        label: Excluded transaction
+      transaction_one_time:
+        label: One-time transaction
       operators:
         contains: Contains
         does_not_contain: Does not contain

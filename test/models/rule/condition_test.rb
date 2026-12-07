@@ -867,6 +867,47 @@ class Rule::ConditionTest < ActiveSupport::TestCase
     assert_not filtered.map(&:id).include?(contribution_entry.transaction.id)
   end
 
+  test "transaction_excluded matches excluded transactions for yes and the rest for no" do
+    excluded_entry = create_transaction(date: Date.current, account: @account, amount: 30, name: "Excluded refund", excluded: true)
+
+    assert_equal [ excluded_entry.transaction.id ], flag_matches("transaction_excluded", "true").map(&:id)
+
+    not_excluded = flag_matches("transaction_excluded", "false")
+    assert_equal 5, not_excluded.count
+    assert_not_includes not_excluded.map(&:id), excluded_entry.transaction.id
+  end
+
+  test "transaction_one_time matches one-time transactions for yes and the rest for no" do
+    one_time_entry = create_transaction(date: Date.current, account: @account, amount: 900, name: "New laptop", kind: "one_time")
+    transfer_entry = create_transaction(date: Date.current, account: @account, amount: 500, name: "Transfer to savings", kind: "funds_movement")
+
+    assert_equal [ one_time_entry.transaction.id ], flag_matches("transaction_one_time", "true").map(&:id)
+
+    others = flag_matches("transaction_one_time", "false")
+    assert_equal 6, others.count
+    assert_includes others.map(&:id), transfer_entry.transaction.id
+    assert_not_includes others.map(&:id), one_time_entry.transaction.id
+  end
+
+  test "flag conditions offer yes and no under a single operator" do
+    condition = Rule::Condition.new(rule: @transaction_rule, condition_type: "transaction_one_time", operator: "=", value: "false")
+
+    assert_equal %w[true false], condition.options.map(&:last)
+    assert_equal [ "=" ], condition.operators.map(&:last)
+    assert_equal "No", condition.value_display
+  end
+
+  test "flag conditions match nothing for a value they don't offer and refuse other operators" do
+    create_transaction(date: Date.current, account: @account, amount: 30, name: "Excluded refund", excluded: true)
+
+    assert_empty flag_matches("transaction_excluded", "yes")
+
+    condition = Rule::Condition.new(rule: @transaction_rule, condition_type: "transaction_excluded", operator: "!=", value: "true")
+    assert_raises(Rule::ConditionFilter::UnsupportedOperatorError) do
+      condition.apply(condition.prepare(@rule_scope))
+    end
+  end
+
   private
     # @param operator [String] a transaction_details operator
     # @param value [String] the text the rule searches for
@@ -875,6 +916,14 @@ class Rule::ConditionTest < ActiveSupport::TestCase
       condition = Rule::Condition.new(
         rule: @transaction_rule, condition_type: "transaction_details", operator: operator, value: value
       )
+      condition.apply(condition.prepare(@rule_scope))
+    end
+
+    # @param condition_type [String] transaction_excluded or transaction_one_time
+    # @param value [String] "true" or "false"
+    # @return [ActiveRecord::Relation] transactions in this test's account the condition selects
+    def flag_matches(condition_type, value)
+      condition = Rule::Condition.new(rule: @transaction_rule, condition_type: condition_type, operator: "=", value: value)
       condition.apply(condition.prepare(@rule_scope))
     end
 end

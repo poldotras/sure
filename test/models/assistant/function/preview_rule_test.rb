@@ -125,6 +125,29 @@ class Assistant::Function::PreviewRuleTest < ActiveSupport::TestCase
     assert_equal "invalid_rule", result[:error]
   end
 
+  test "previews the excluded and one-time conditions and rejects values other than true or false" do
+    create_transaction(name: "ZXQ Coffee Shop", excluded: true)
+    create_transaction(name: "ZXQ Coffee Bar")
+    create_transaction(name: "ZXQ Coffee Machine", kind: "one_time")
+
+    excluded = @fn.call(definition(conditions: [
+      { "condition_type" => "transaction_name", "operator" => "like", "value" => "zxq coffee" },
+      { "condition_type" => "transaction_excluded", "operator" => "=", "value" => "true" }
+    ]))
+    assert excluded[:success], excluded.inspect
+    assert_equal 1, excluded[:preview][:match_count]
+
+    one_time = @fn.call(definition(conditions: [
+      { "condition_type" => "transaction_name", "operator" => "like", "value" => "zxq coffee" },
+      { "condition_type" => "transaction_one_time", "operator" => "=", "value" => "false" }
+    ]))
+    assert_equal 2, one_time[:preview][:match_count]
+
+    invalid = @fn.call(definition(conditions: [ { "condition_type" => "transaction_one_time", "operator" => "=", "value" => "yes" } ]))
+    assert_equal "invalid_rule", invalid[:error]
+    assert_match "Valid: true, false", invalid[:problems].first
+  end
+
   test "accepts every operator the tag filter lists" do
     %w[!= is_not_null].each do |operator|
       result = @fn.call(definition(conditions: [ { "condition_type" => "transaction_tag", "operator" => operator, "value" => tags(:one).id } ]))

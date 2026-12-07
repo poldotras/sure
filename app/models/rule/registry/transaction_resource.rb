@@ -3,6 +3,8 @@ class Rule::Registry::TransactionResource < Rule::Registry
     Rule::ConditionFilter::TransactionName,
     Rule::ConditionFilter::TransactionAmount,
     Rule::ConditionFilter::TransactionType,
+    Rule::ConditionFilter::TransactionExcluded,
+    Rule::ConditionFilter::TransactionOneTime,
     Rule::ConditionFilter::TransactionMerchant,
     Rule::ConditionFilter::TransactionCategory,
     Rule::ConditionFilter::TransactionTag,

@@ -26,6 +26,8 @@ module Assistant::Function::RuleSupport
   CATEGORY_KEYS = %w[transaction_category set_transaction_category].freeze
   TAG_KEYS = %w[transaction_tag set_transaction_tags].freeze
   MERCHANT_KEYS = %w[transaction_merchant set_transaction_merchant].freeze
+  # Yes/no conditions: "true" matches transactions with the flag, "false" the rest.
+  FLAG_KEYS = %w[transaction_excluded transaction_one_time].freeze
 
   DEFAULT_SAMPLE_SIZE = 10
   MAX_SAMPLE_SIZE = 25
@@ -263,6 +265,7 @@ module Assistant::Function::RuleSupport
       when "transaction_merchant" then family.available_merchants_for(user).pluck(:id).map(&:to_s)
       when "set_transaction_merchant" then family.assignable_merchants_for(user).pluck(:id).map(&:to_s)
       when "transaction_type" then %w[income expense transfer]
+      when *FLAG_KEYS then %w[true false]
       when "set_investment_activity_label" then Transaction::ACTIVITY_LABELS
       end
     end

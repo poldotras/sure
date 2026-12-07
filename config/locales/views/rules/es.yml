@@ -191,6 +191,13 @@ es:
         expense: Gasto
         transfer: Transferencia
         equal_to: Igual a
+      transaction_flag:
+        "yes": Sí
+        "no": "No"
+      transaction_excluded:
+        label: Transacción excluida
+      transaction_one_time:
+        label: Transacción puntual
       operators:
         contains: Contiene
         does_not_contain: No contiene
