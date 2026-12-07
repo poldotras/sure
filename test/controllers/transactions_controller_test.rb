@@ -1057,6 +1057,31 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ tags(:two).id ], @entry.reload.entryable.tag_ids
   end
 
+  test "tag-only endpoint streams the row's tag menus for a save from the drawer" do
+    @entry.entryable.update!(tag_ids: [ tags(:one).id ], locked_attributes: {})
+    new_tag = @user.family.tags.create!(name: "Created in the drawer")
+
+    # The request the drawer's tag picker sends.
+    patch tags_transaction_url(@entry), params: {
+      tag_ids: [ tags(:one).id, new_tag.id ],
+      previous_tag_ids: [ tags(:one).id ]
+    }, headers: { "Accept" => "text/vnd.turbo-stream.html, application/json" }, as: :json
+
+    assert_response :success
+    assert_equal "text/vnd.turbo-stream.html", response.media_type
+    assert_equal [ tags(:one).id, new_tag.id ].sort, @entry.reload.entryable.tag_ids.sort
+
+    transaction = @entry.entryable
+    %w[desktop mobile].each do |variant|
+      assert_select "turbo-stream[action=replace][target=?]", dom_id(transaction, "tag_menu_#{variant}") do
+        assert_select "template ##{dom_id(transaction, "tag_menu_#{variant}")}"
+        assert_select "template [data-ds--popover-frame-src-value=?]", tag_dropdown_path(entry_id: @entry.id)
+        assert_select "template ##{dom_id(transaction, "tag_summary_#{variant}")}", text: /#{new_tag.name}/
+      end
+    end
+    assert_select "turbo-stream[target=?]", "#{dom_id(@entry, :tag_option)}_#{new_tag.id}", count: 0
+  end
+
   test "tag-only endpoint falls back to a redirect for plain HTML toggles" do
     @entry.entryable.update!(tag_ids: [], locked_attributes: {})
 

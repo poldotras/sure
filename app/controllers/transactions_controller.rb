@@ -286,12 +286,24 @@ class TransactionsController < ApplicationController
       format.html { redirect_back_or_to transaction_path(@entry) }
       format.turbo_stream do
         transaction = @entry.transaction
+        # The row picker stays open while toggling, so only its summary and
+        # option change. A save from the drawer replaces the row's whole tag
+        # menu instead: a list the row's picker loaded earlier lacks the
+        # change, and any tag just created in the drawer.
         streams = %i[desktop mobile].map do |variant|
-          turbo_stream.replace(
-            dom_id(transaction, "tag_summary_#{variant}"),
-            partial: "tags/summary",
-            locals: { transaction: transaction, variant: variant }
-          )
+          if @toggled_tag
+            turbo_stream.replace(
+              dom_id(transaction, "tag_summary_#{variant}"),
+              partial: "tags/summary",
+              locals: { transaction: transaction, variant: variant }
+            )
+          else
+            turbo_stream.replace(
+              dom_id(transaction, "tag_menu_#{variant}"),
+              partial: "tags/menu",
+              locals: { entry: @entry, transaction: transaction, variant: variant }
+            )
+          end
         end
         if @toggled_tag
           # autofocus hands keyboard focus back to the re-rendered option,

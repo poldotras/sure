@@ -262,7 +262,10 @@ export default class extends Controller {
       const response = await fetch(this.updateUrlValue, {
         method: "PATCH",
         headers: {
-          Accept: "application/json",
+          // A stream lets the endpoint refresh what the page shows of the
+          // tags, e.g. the transaction's row in the list behind the drawer.
+          // Endpoints that only answer JSON keep working.
+          Accept: "text/vnd.turbo-stream.html, application/json",
           "Content-Type": "application/json",
           "X-CSRF-Token": this.csrfToken,
           "X-Requested-With": "XMLHttpRequest",
@@ -273,14 +276,17 @@ export default class extends Controller {
         }),
         credentials: "same-origin",
       });
-      // Only the endpoint's own JSON answer means the tags were saved, never a
+      // Only the endpoint's own answer means the tags were saved, never a
       // page some redirect (e.g. to a login page) led to.
+      const contentType = response.headers.get("Content-Type") || "";
+      const isStream = contentType.includes("text/vnd.turbo-stream.html");
       saved =
         response.ok &&
         !response.redirected &&
-        (response.headers.get("Content-Type") || "").includes(
-          "application/json",
-        );
+        (isStream || contentType.includes("application/json"));
+      if (saved && isStream) {
+        Turbo.renderStreamMessage(await response.text());
+      }
     } finally {
       if (saved) {
         this.savedIds = selected;
