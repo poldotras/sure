@@ -261,12 +261,16 @@ class TransactionsController < ApplicationController
 
     rule_input = @entry.rule_input_snapshot
 
-    # The transaction-row tag picker toggles one tag at a time; the drawer's
-    # multiselect sends the full set, plus the set it last saved so only its
-    # own changes apply and tags a rule added meanwhile stay.
+    # The transaction-row tag picker toggles one tag at a time, and adds the
+    # tag its quick create just made (adding, not toggling, so a retry can't
+    # remove it); the drawer's multiselect sends the full set, plus the set it
+    # last saved so only its own changes apply and tags a rule added meanwhile stay.
     if params[:toggle_tag_id].present?
       @toggled_tag = Current.family.tags.find(params[:toggle_tag_id])
       @entry.transaction.toggle_tag!(@toggled_tag)
+    elsif params[:add_tag_id].present?
+      @added_tag = Current.family.tags.find(params[:add_tag_id])
+      @entry.transaction.merge_tag_changes!([ @added_tag.id ], [], available_tags: Current.family.tags)
     elsif params.key?(:previous_tag_ids)
       previous_ids = Array(params[:previous_tag_ids]).reject(&:blank?)
       @entry.transaction.merge_tag_changes!(tag_ids_param, previous_ids, available_tags: Current.family.tags)
@@ -300,6 +304,15 @@ class TransactionsController < ApplicationController
             "#{dom_id(@entry, :tag_option)}_#{@toggled_tag.id}",
             partial: "tag/dropdowns/row",
             locals: { tag: @toggled_tag, entry: @entry, selected: transaction.tag_ids.include?(@toggled_tag.id), autofocus: true }
+          )
+        end
+        if @added_tag
+          # The new tag has no row in the open picker yet, so it goes on top.
+          # Turbo's prepend first drops a row with the same id, if any.
+          streams << turbo_stream.prepend(
+            dom_id(@entry, :tag_options),
+            partial: "tag/dropdowns/row",
+            locals: { tag: @added_tag, entry: @entry, selected: transaction.tag_ids.include?(@added_tag.id) }
           )
         end
         render turbo_stream: streams

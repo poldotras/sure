@@ -1086,6 +1086,46 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
     assert_equal original_tag_ids, read_only_entry.reload.entryable.tag_ids
   end
 
+  test "tag-only endpoint adds a new tag once and streams its row into the open picker" do
+    @entry.entryable.update!(tag_ids: [ tags(:one).id ], locked_attributes: {})
+    new_tag = @user.family.tags.create!(name: "Quick Picker Tag", color: Tag::COLORS.first)
+
+    patch tags_transaction_url(@entry), params: { add_tag_id: new_tag.id }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal [ tags(:one).id, new_tag.id ].sort, @entry.reload.entryable.tag_ids.sort
+    assert @entry.entryable.locked?(:tag_ids)
+    assert_select "turbo-stream[action=replace][target=?]", dom_id(@entry.entryable, "tag_summary_desktop")
+    assert_select "turbo-stream[action=replace][target=?]", dom_id(@entry.entryable, "tag_summary_mobile")
+    assert_select "turbo-stream[action=prepend][target=?]", dom_id(@entry, :tag_options)
+
+    # A retry adds, it doesn't toggle: the tag stays applied.
+    patch tags_transaction_url(@entry), params: { add_tag_id: new_tag.id }, as: :turbo_stream
+
+    assert_response :success
+    assert_equal [ tags(:one).id, new_tag.id ].sort, @entry.reload.entryable.tag_ids.sort
+  end
+
+  test "tag-only endpoint does not add tags from another family" do
+    other_tag = users(:empty).family.tags.create!(name: "Other family")
+    original_tag_ids = @entry.entryable.tag_ids
+
+    patch tags_transaction_url(@entry), params: { add_tag_id: other_tag.id }, as: :turbo_stream
+
+    assert_response :not_found
+    assert_equal original_tag_ids, @entry.reload.entryable.tag_ids
+  end
+
+  test "tag-only endpoint does not add tags for read-only users" do
+    sign_in users(:family_member)
+    read_only_entry = entries(:transfer_in)
+    original_tag_ids = read_only_entry.entryable.tag_ids
+
+    patch tags_transaction_url(read_only_entry), params: { add_tag_id: tags(:one).id }, as: :turbo_stream
+
+    assert_equal original_tag_ids, read_only_entry.reload.entryable.tag_ids
+  end
+
   # The category and tag dropdowns are fetched when their popover opens, so
   # rows carry no <turbo-frame> markup for them.
   test "transaction rows defer the category and tag dropdown frames until opened" do

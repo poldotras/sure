@@ -1,5 +1,14 @@
 <%= turbo_frame_tag "tag_dropdown" do %>
-  <div class="flex flex-col relative" data-controller="list-filter">
+  <%# Creating is only offered where the tag can then be applied: a user who %>
+  <%# can't annotate this account would get a new tag the apply then rejects. %>
+  <% can_create = can_annotate_account?(@entry.account) && !Current.user&.guest? %>
+  <div class="flex flex-col relative"
+       data-controller="list-filter tag-quick-create"
+       data-tag-quick-create-create-url-value="<%= tags_path(format: :json) %>"
+       data-tag-quick-create-color-value="<%= Tag::COLORS.sample %>"
+       data-tag-quick-create-label-template-value="<%= t(".create", name: "__NAME__") %>"
+       data-tag-quick-create-error-message-value="<%= t(".create_error") %>"
+       data-tag-quick-create-apply-error-message-value="<%= t(".apply_error") %>">
     <div class="grow p-1.5">
       <div class="relative flex items-center bg-container border border-secondary rounded-lg">
         <input
@@ -12,7 +21,8 @@
           aria-autocomplete="list"
           class="bg-container placeholder:text-sm placeholder:text-secondary font-normal h-10 relative pl-10 w-full border-none rounded-lg focus:outline-hidden focus:ring-0"
           data-list-filter-target="input"
-          data-action="list-filter#filter keydown->list-filter#handleKeydown">
+          data-tag-quick-create-target="input"
+          data-action="list-filter#filter tag-quick-create#update keydown->list-filter#handleKeydown keydown.enter->tag-quick-create#createOnEnter">
         <%= icon("search", class: "absolute inset-0 ml-2 transform top-1/2 -translate-y-1/2") %>
       </div>
     </div>
@@ -22,12 +32,33 @@
         <%= t(".no_tags") %>
       </div>
 
-      <% if @tags.any? %>
+      <% if can_create %>
+        <%# Shown by tag-quick-create when the search matches no existing tag name. %>
+        <%# The new tag is applied through the same endpoint as a row's toggle, so the %>
+        <%# list row's tags refresh and the new tag's row is added to the list below. %>
+        <%= form_with url: tags_transaction_path(@entry),
+                      method: :patch,
+                      data: { tag_quick_create_target: "applyForm" } do %>
+          <%= hidden_field_tag :add_tag_id, nil, id: nil, data: { tag_quick_create_target: "tagIdField" } %>
+        <% end %>
+        <%= render DS::ActionRow.new(
+              icon: "plus",
+              hidden: true,
+              data: { tag_quick_create_target: "createButton", action: "tag-quick-create#create" }
+            ) do %>
+          <span data-tag-quick-create-target="createLabel"></span>
+        <% end %>
+        <p class="hidden px-2 pb-1 text-xs text-destructive" role="alert" data-tag-quick-create-target="error"></p>
+      <% end %>
+
+      <div id="<%= dom_id(@entry, :tag_options) %>" class="flex flex-col gap-0.5">
         <% @tags.each do |tag| %>
           <%= render "tag/dropdowns/row", tag: tag, entry: @entry, selected: @selected_tag_ids.include?(tag.id) %>
         <% end %>
-      <% else %>
-        <p class="py-6 text-center text-sm text-secondary"><%= t(".empty") %></p>
+      </div>
+
+      <% if @tags.none? %>
+        <p class="py-6 text-center text-sm text-secondary" data-tag-quick-create-target="emptyState"><%= t(".empty") %></p>
       <% end %>
     </div>
 

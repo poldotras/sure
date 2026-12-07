@@ -3,6 +3,9 @@ es:
   tag:
     dropdowns:
       show:
+        apply_error: La etiqueta se ha creado, pero no se ha podido aplicar. Pulsa Crear otra vez para reintentarlo.
+        create: Crear "%{name}"
+        create_error: No se ha podido crear esa etiqueta. Inténtalo de nuevo.
         empty: Aún no hay etiquetas
         manage: Gestionar etiquetas
         no_tags: No se han encontrado etiquetas

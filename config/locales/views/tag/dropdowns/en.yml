@@ -3,6 +3,9 @@ en:
   tag:
     dropdowns:
       show:
+        apply_error: Created the tag but couldn't apply it. Choose Create again to retry.
+        create: Create "%{name}"
+        create_error: Couldn't create that tag. Please try again.
         empty: No tags yet
         manage: Manage tags
         no_tags: No tags found
