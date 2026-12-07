@@ -24,6 +24,7 @@ class Rule::Registry::TransactionResource < Rule::Registry
     Rule::ActionExecutor::AppendTransactionNotes,
     Rule::ActionExecutor::SetInvestmentActivityLabel,
     Rule::ActionExecutor::ExcludeTransaction,
+    Rule::ActionExecutor::MarkAsOneTime,
     Rule::ActionExecutor::SetAsTransferOrPayment,
     Rule::ActionExecutor::SplitTransaction,
     Rule::ActionExecutor::SendEmailNotification,
