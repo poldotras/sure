@@ -7,6 +7,11 @@ es:
         category_label: Categoría
         category_prompt: Selecciona una categoría
         date_label: Fecha
+        excluded_hint: Las transacciones excluidas se eliminan de los cálculos de presupuesto y de los informes.
+        excluded_label: Excluir
+        excluded_options:
+          exclude: Excluir
+          include: Incluir
         header_title: Editar transacciones
         merchant_label: Comercio
         merchant_prompt: Selecciona un comercio
@@ -16,10 +21,16 @@ es:
         none: (ninguno)
         notes_label: Notas
         notes_placeholder: Introduce una nota que se aplicará a las transacciones seleccionadas
+        one_time_hint: Las transacciones puntuales quedan fuera de ciertos cálculos de presupuesto e informes. Las transferencias y las partes de una división mantienen su tipo.
+        one_time_label: Puntual
+        one_time_options:
+          one_time: Marcar como puntual
+          standard: Marcar como habitual
         overview: Resumen
         reconciled_status_hint: Solo se aplica a cuentas introducidas manualmente (sin sincronización bancaria).
         reconciled_status_label: Estado de conciliación
         save: Guardar
+        settings_section: Configuración
         tags_label: Etiquetas
         transactions_section: Transacciones
     unknown_name: Transacción desconocida

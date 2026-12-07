@@ -32,6 +32,19 @@
             <% end %>
           </div>
         <% end %>
+
+        <% if @has_normal_transaction_entry %>
+          <%= render DS::Disclosure.new(title: t(".settings_section"), open: true) do %>
+            <div class="space-y-2">
+              <%= form.select :excluded,
+                  [ [ t(".excluded_options.exclude"), "true" ], [ t(".excluded_options.include"), "false" ] ],
+                  { include_blank: t(".no_change"), label: t(".excluded_label"), help_text: t(".excluded_hint") } %>
+              <%= form.select :one_time,
+                  [ [ t(".one_time_options.one_time"), "true" ], [ t(".one_time_options.standard"), "false" ] ],
+                  { include_blank: t(".no_change"), label: t(".one_time_label"), help_text: t(".one_time_hint") } %>
+            </div>
+          <% end %>
+        <% end %>
       </div>
 
       <div class="flex justify-end gap-2 mt-auto">

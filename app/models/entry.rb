@@ -916,6 +916,10 @@ class Entry < ApplicationRecord
     # To avoid accidentally clearing tags when only updating other fields,
     # tags are only modified when explicitly requested via update_tags: true.
     #
+    # excluded and one_time take true or false; nil or a missing key leaves
+    # them unchanged. one_time only switches a transaction between the standard
+    # and one_time kinds, like the toggle on the transaction page.
+    #
     # With a block, yields each transaction entry whose values actually changed
     # (see Entry#rule_input_snapshot), e.g. to run immediate rules on them.
     #
@@ -929,9 +933,13 @@ class Entry < ApplicationRecord
         reconciled_status: bulk_update_params[:reconciled_status],
         entryable_attributes: {
           category_id: bulk_update_params[:category_id],
-          merchant_id: bulk_update_params[:merchant_id]
+          merchant_id: bulk_update_params[:merchant_id],
+          kind: { true => "one_time", false => "standard" }[bulk_update_params[:one_time]]
         }.compact_blank
       }.compact_blank
+
+      # Added after compact_blank, which would drop false.
+      bulk_attributes[:excluded] = bulk_update_params[:excluded] if bulk_update_params[:excluded].in?([ true, false ])
 
       tag_ids = Array.wrap(bulk_update_params[:tag_ids]).reject(&:blank?)
       has_updates = bulk_attributes.present? || update_tags
@@ -957,7 +965,7 @@ class Entry < ApplicationRecord
         # Resolve the matched-transfer set inside the transaction, after the
         # locks, so it reflects a match that committed before the lock.
         transfer_leg_entry_ids =
-          if bulk_attributes[:date].present? || bulk_attributes[:entryable_attributes].present?
+          if bulk_attributes[:date].present? || bulk_attributes.key?(:excluded) || bulk_attributes[:entryable_attributes].present?
             Entry.unscoped.where(id: locked_entries.map(&:id), entryable_type: "Transaction")
               .joins("INNER JOIN transactions ON transactions.id = entries.entryable_id")
               .where(<<~SQL.squish)
@@ -1000,19 +1008,32 @@ class Entry < ApplicationRecord
             attrs = bulk_attributes.dup
             attrs.delete(:date) if entry.split_child?
             attrs.delete(:entryable_attributes) unless entry.transaction?
+            attrs.delete(:excluded) unless entry.transaction?
+
+            # Only standard <-> one_time, like the toggle on the transaction
+            # page. Transfer kinds belong to a Transfer record, and a split
+            # part keeps the kind of its split. The kind was read under the
+            # row lock, so a transfer confirmed meanwhile is seen here.
+            if attrs.dig(:entryable_attributes, :kind) &&
+                (entry.split_child? || !(entry.transaction.standard? || entry.transaction.one_time?))
+              attrs[:entryable_attributes] = attrs[:entryable_attributes].except(:kind)
+              attrs.delete(:entryable_attributes) if attrs[:entryable_attributes].empty?
+            end
+
             # reconciled_status is a manual-accounts-only concept — synced accounts
             # already have duplicate-matching + statement-level reconciliation.
             # It is also a transaction concept: valuations and trades have no
             # badge and the reconciliation indicator never counts them.
             attrs.delete(:reconciled_status) unless entry.transaction? && entry.account.manual?
 
-            # A matched transfer leg keeps its date, and only the outflow of a
-            # categorizable transfer owns a category. Never apply a merchant
-            # to a transfer. This also preserves the categorize wizard, which
-            # intentionally includes loan_payment and investment_contribution
-            # outflows.
+            # A matched transfer leg keeps its date and its excluded flag, and
+            # only the outflow of a categorizable transfer owns a category.
+            # Never apply a merchant or a kind to a transfer. This also
+            # preserves the categorize wizard, which intentionally includes
+            # loan_payment and investment_contribution outflows.
             if transfer_leg_entry_ids.include?(entry.id)
               attrs.delete(:date)
+              attrs.delete(:excluded)
 
               if attrs[:entryable_attributes].present?
                 category_id = attrs[:entryable_attributes][:category_id]
@@ -1038,6 +1059,10 @@ class Entry < ApplicationRecord
                 sync_windows[entry.account] = [ sync_windows[entry.account], window_start ].compact.min
                 rescheduled_ids << entry.id
               end
+
+              # Before the tag save below, which replaces the saved changes this
+              # reads and would leave a category, kind or excluded change unlocked.
+              entry.lock_saved_attributes! if lockable_change
             end
           end
 
@@ -1051,10 +1076,7 @@ class Entry < ApplicationRecord
           end
 
           if changed
-            if lockable_change
-              entry.lock_saved_attributes!
-              entry.mark_user_modified!
-            end
+            entry.mark_user_modified! if lockable_change
             if block_given?
               tags_after = update_tags && entry.transaction? ? entry.transaction.tag_ids : tags_before
               yield entry if before != entry.rule_input_snapshot(tag_ids: tags_after)

@@ -414,6 +414,30 @@ class Transactions::BulkUpdatesControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='bulk_update[category_id]']"
   end
 
+  test "new shows the excluded and one-time fields when a regular transaction is selected" do
+    get new_transactions_bulk_update_url, params: { has_normal_transaction_entry: "true" }
+
+    assert_response :success
+    assert_select "select[name='bulk_update[excluded]'] option[value='']"
+    assert_select "select[name='bulk_update[excluded]'] option[value='true']"
+    assert_select "select[name='bulk_update[excluded]'] option[value='false']"
+    assert_select "select[name='bulk_update[one_time]'] option[value='true']"
+    assert_select "select[name='bulk_update[one_time]'] option[value='false']"
+  end
+
+  test "new hides the excluded and one-time fields when only transfers are selected" do
+    get new_transactions_bulk_update_url, params: {
+      has_transaction_entry: "true",
+      has_transfer_entry: "true",
+      has_category_editable_entry: "false",
+      has_normal_transaction_entry: "false"
+    }
+
+    assert_response :success
+    assert_select "select[name='bulk_update[excluded]']", count: 0
+    assert_select "select[name='bulk_update[one_time]']", count: 0
+  end
+
   test "bulk update preloads transaction records" do
     transaction_ids = @user.family.entries.transactions.limit(4).pluck(:id)
 
@@ -579,6 +603,61 @@ class Transactions::BulkUpdatesControllerTest < ActionDispatch::IntegrationTest
     assert_equal Date.new(2026, 1, 5), entry.date
     assert_equal "annotated", entry.notes
     assert_equal categories(:food_and_drink), entry.transaction.category
+  end
+
+  test "bulk update marks transactions excluded and one-time from the drawer's values" do
+    entries = [ create_transaction(name: "Trip hotel"), create_transaction(name: "Trip flight") ]
+
+    post transactions_bulk_update_url, params: {
+      bulk_update: { entry_ids: entries.map(&:id), excluded: "true", one_time: "true" }
+    }
+
+    assert_equal "2 transactions updated", flash[:notice]
+    entries.each do |entry|
+      entry.reload
+      assert entry.excluded?
+      assert entry.transaction.one_time?
+    end
+
+    post transactions_bulk_update_url, params: {
+      bulk_update: { entry_ids: entries.map(&:id), excluded: "false", one_time: "false" }
+    }
+
+    entries.each do |entry|
+      entry.reload
+      assert_not entry.excluded?
+      assert entry.transaction.standard?
+    end
+  end
+
+  test "bulk update leaves excluded and one-time alone for a blank or unknown value" do
+    entry = create_transaction(kind: "one_time")
+    entry.update!(excluded: true)
+
+    post transactions_bulk_update_url, params: {
+      bulk_update: { entry_ids: [ entry.id ], excluded: "", one_time: "maybe", notes: "kept" }
+    }
+
+    entry.reload
+    assert_equal "kept", entry.notes
+    assert entry.excluded?
+    assert entry.transaction.one_time?
+  end
+
+  test "bulk update lets a read_write share annotate but not exclude or mark one-time" do
+    account = accounts(:credit_card)
+    account.account_shares.find_by!(user: users(:family_member)).update!(permission: "read_write")
+    entry = create_transaction(account: account)
+
+    sign_in users(:family_member)
+    post transactions_bulk_update_url, params: {
+      bulk_update: { entry_ids: [ entry.id ], excluded: "true", one_time: "true", notes: "annotated" }
+    }
+
+    entry.reload
+    assert_equal "annotated", entry.notes
+    assert_not entry.excluded?
+    assert entry.transaction.standard?
   end
 
   test "bulk update skips entries from accounts the user can only read" do

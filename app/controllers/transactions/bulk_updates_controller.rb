@@ -29,7 +29,7 @@ class Transactions::BulkUpdatesController < ApplicationController
     end
 
     # Skip split parents from bulk update - update children instead
-    scoped_params = family_scoped_bulk_update_params
+    scoped_params = cast_bulk_flags(family_scoped_bulk_update_params)
     selected = Current.annotatable_entries
                       .excluding_split_parents
                       .where(id: bulk_update_params[:entry_ids])
@@ -83,7 +83,7 @@ class Transactions::BulkUpdatesController < ApplicationController
 
     def bulk_update_params
       params.require(:bulk_update)
-            .permit(:date, :notes, :name, :category_id, :merchant_id, :reconciled_status, entry_ids: [], tag_ids: [])
+            .permit(:date, :notes, :name, :category_id, :merchant_id, :reconciled_status, :excluded, :one_time, entry_ids: [], tag_ids: [])
     end
 
     # Resolve category, merchant and tag IDs through the current family so IDs
@@ -113,5 +113,14 @@ class Transactions::BulkUpdatesController < ApplicationController
       end
 
       scoped
+    end
+
+    # The drawer sends "true" or "false" for excluded and one_time. Blank, or
+    # any other value, leaves the field unchanged.
+    def cast_bulk_flags(attributes)
+      %i[excluded one_time].each_with_object(attributes.dup) do |flag, cast|
+        value = { "true" => true, "false" => false }[cast[flag].to_s]
+        value.nil? ? cast.delete(flag) : cast[flag] = value
+      end
     end
 end

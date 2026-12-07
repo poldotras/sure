@@ -335,6 +335,88 @@ class EntryTest < ActiveSupport::TestCase
     end
   end
 
+  test "bulk_update! marks transactions excluded and one-time, and back" do
+    entries = [ create_transaction(account: accounts(:depository)), create_transaction(account: accounts(:depository)) ]
+
+    assert_equal 2, Entry.where(id: entries.map(&:id)).bulk_update!({ excluded: true, one_time: true })
+    entries.each do |entry|
+      entry.reload
+      assert entry.excluded?
+      assert entry.transaction.one_time?
+      assert entry.user_modified?
+    end
+
+    Entry.where(id: entries.map(&:id)).bulk_update!({ excluded: false, one_time: false })
+    entries.each do |entry|
+      entry.reload
+      assert_not entry.excluded?
+      assert entry.transaction.standard?
+    end
+  end
+
+  test "bulk_update! leaves excluded and the kind alone when they are not given" do
+    entry = create_transaction(account: accounts(:depository), kind: "one_time")
+    entry.update!(excluded: true)
+
+    Entry.where(id: entry.id).bulk_update!({ notes: "updated", excluded: nil, one_time: nil })
+    entry.reload
+
+    assert_equal "updated", entry.notes
+    assert entry.excluded?
+    assert entry.transaction.one_time?
+  end
+
+  test "bulk_update! only switches a transaction between the standard and one-time kinds" do
+    standard = create_transaction(account: accounts(:depository))
+    unmatched_transfer = create_transaction(account: accounts(:depository), kind: "funds_movement")
+    parent = create_transaction(account: accounts(:depository), amount: 100)
+    parent.split!([ { name: "Part 1", amount: 60 }, { name: "Part 2", amount: 40 } ])
+    part = parent.reload.child_entries.first
+
+    Entry.where(id: [ standard.id, unmatched_transfer.id, part.id ]).bulk_update!({ excluded: true, one_time: true })
+
+    assert standard.reload.transaction.one_time?
+    assert_equal "funds_movement", unmatched_transfer.reload.transaction.kind
+    assert unmatched_transfer.excluded?, "an unmatched transfer-kind transaction can still be excluded"
+    assert part.reload.transaction.standard?, "a split part keeps the kind of its split"
+    assert part.excluded?
+  end
+
+  test "bulk_update! keeps a matched transfer leg's excluded flag and kind" do
+    transfer = create_transfer(from_account: accounts(:depository), to_account: accounts(:credit_card), amount: 100)
+    outflow = transfer.outflow_transaction.entry
+    original_kind = outflow.transaction.kind
+
+    Entry.where(id: outflow.id).bulk_update!({ excluded: true, one_time: true, notes: "Transfer note" })
+    outflow.reload
+
+    assert_equal "Transfer note", outflow.notes
+    assert_not outflow.excluded?
+    assert_equal original_kind, outflow.transaction.kind
+  end
+
+  test "bulk_update! does not exclude valuations" do
+    valuation = create_valuation(account: accounts(:depository))
+
+    assert_equal 0, Entry.where(id: valuation.id).bulk_update!({ excluded: true })
+    assert_not valuation.reload.excluded?
+  end
+
+  test "bulk_update! locks the category, kind and excluded flag when tags change in the same edit" do
+    entry = create_transaction(account: accounts(:depository))
+
+    Entry.where(id: entry.id).bulk_update!(
+      { category_id: categories(:food_and_drink).id, one_time: true, excluded: true, tag_ids: [ tags(:one).id ] },
+      update_tags: true
+    )
+    entry.reload
+
+    assert entry.locked?(:excluded)
+    assert entry.transaction.locked?(:category_id)
+    assert entry.transaction.locked?(:kind)
+    assert entry.transaction.locked?(:tag_ids)
+  end
+
   test "scheduled? is true only for entries dated after today" do
     travel_to Date.new(2026, 5, 5) do
       account = accounts(:depository)
