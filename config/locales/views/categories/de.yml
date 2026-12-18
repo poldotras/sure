@@ -72,5 +72,6 @@ de:
         expense: Ausgabe
         income: Einnahme
         match_transfer: Überweisung/Zahlung zuordnen
+        match_transfer_help: "Verknüpft diese Transaktion mit ihrem Gegenstück in einem anderen deiner Konten: eine Überweisung oder eine Zahlung auf eine Kreditkarte, einen Kredit oder eine andere Schuld. Nicht für Erstattungen oder geteilte Ausgaben, etwa wenn Freunde dir Geld zurückzahlen."
         one_time: Einmalige %{type}
 

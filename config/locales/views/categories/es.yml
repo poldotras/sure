@@ -70,6 +70,7 @@ es:
         bootstrap: Generar categorías predeterminadas
         empty: No se encontraron categorías
         match_transfer: Emparejar transferencia/pago
+        match_transfer_help: "Vincula esta transacción con su contrapartida en otra de tus cuentas: una transferencia o el pago de una tarjeta de crédito, un préstamo u otra deuda. No sirve para reembolsos ni gastos compartidos, como cuando un amigo te devuelve dinero."
         one_time: '%{type} puntual'
         income: ingreso
         expense: gasto

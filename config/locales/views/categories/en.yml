@@ -70,6 +70,7 @@ en:
         bootstrap: Generate default categories
         empty: No categories found
         match_transfer: "Match transfer/payment"
+        match_transfer_help: "Links this transaction to its counterpart in another of your accounts: a transfer, or a payment to a credit card, loan or other debt. Not for reimbursements or shared expenses, like friends paying you back."
         one_time: "One-time %{type}"
         income: "income"
         expense: "expense"

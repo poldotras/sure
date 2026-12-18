@@ -80,6 +80,25 @@ class Category::DropdownsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "explains the match action beside its link" do
+    get category_dropdown_url(transaction_id: @transaction.id)
+
+    assert_response :success
+    assert_select "a[href=?]", new_transaction_transfer_match_path(@transaction.entry)
+    assert_select "[role='tooltip']", text: I18n.t("category.dropdowns.show.match_transfer_help")
+  end
+
+  test "shows neither the match action nor its help on a transfer" do
+    transfer = create_transfer(from_account: accounts(:depository), to_account: accounts(:credit_card), amount: 100)
+    outflow_entry = transfer.outflow_transaction.entry
+
+    get category_dropdown_url(transaction_id: transfer.outflow_transaction.id)
+
+    assert_response :success
+    assert_select "a[href=?]", new_transaction_transfer_match_path(outflow_entry), count: 0
+    assert_select "[role='tooltip']", text: I18n.t("category.dropdowns.show.match_transfer_help"), count: 0
+  end
+
   test "does not offer creating a category on an account the user can only view" do
     sign_in users(:family_member)
     entry = create_transaction(account: accounts(:credit_card), name: "Read-only card spend")

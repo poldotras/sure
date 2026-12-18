@@ -133,13 +133,19 @@
         <% end %>
 
         <% unless @transaction.transfer? %>
-          <%= link_to new_transaction_transfer_match_path(@transaction.entry),
-                  class: "flex text-sm font-medium items-center gap-2 text-secondary w-full rounded-lg p-2 hover:bg-container-inset-hover",
-                  data: { turbo_frame: "modal" } do %>
-            <%= icon("refresh-cw") %>
+          <%# The help sits beside the link, not inside it: a tap on it must show %>
+          <%# the explanation, not open the matcher. %>
+          <div class="flex items-center gap-1 pr-2">
+            <%= link_to new_transaction_transfer_match_path(@transaction.entry),
+                    class: "flex flex-1 min-w-0 text-sm font-medium items-center gap-2 text-secondary rounded-lg p-2 hover:bg-container-inset-hover",
+                    data: { turbo_frame: "modal" } do %>
+              <%= icon("refresh-cw") %>
 
-            <p><%= t(".match_transfer") %></p>
-          <% end %>
+              <p><%= t(".match_transfer") %></p>
+            <% end %>
+
+            <%= render DS::Tooltip.new(text: t(".match_transfer_help"), icon: "help-circle") %>
+          </div>
         <% end %>
 
         <% if @transaction.splittable? %>
